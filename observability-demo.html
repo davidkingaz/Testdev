@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Composable Observability Architecture</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            color: #ffffff;
+            overflow-x: hidden;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            padding: 20px 0 40px;
+            animation: fadeIn 1s ease-in;
+        }
+
+        h1 {
+            font-size: 2.5em;
+            background: linear-gradient(45deg, #00d4ff, #7b2ff7);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            color: #a0a0a0;
+            font-size: 1.1em;
+        }
+
+        .architecture {
+            position: relative;
+            display: grid;
+            grid-template-columns: 1fr auto 1fr auto 1fr;
+            gap: 40px;
+            align-items: center;
+            margin: 40px 0;
+            min-height: 600px;
+        }
+
+        .stage {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            z-index: 2;
+        }
+
+        .stage-title {
+            text-align: center;
+            font-size: 1.2em;
+            color: #00d4ff;
+            font-weight: 600;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .node {
+            background: linear-gradient(135deg, rgba(255,255,255,0.1), rgba(255,255,255,0.05));
+            border: 2px solid rgba(0, 212, 255, 0.3);
+            border-radius: 15px;
+            padding: 20px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .node::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(0, 212, 255, 0.3), transparent);
+            transition: left 0.5s;
+        }
+
+        .node:hover::before {
+            left: 100%;
+        }
+
+        .node:hover {
+            transform: translateY(-5px);
+            border-color: #00d4ff;
+            box-shadow: 0 10px 30px rgba(0, 212, 255, 0.3);
+        }
+
+        .node-icon {
+            font-size: 2.5em;
+            text-align: center;
+            margin-bottom: 10px;
+        }
+
+        .node-title {
+            font-weight: 600;
+            text-align: center;
+            font-size: 1.1em;
+            margin-bottom: 5px;
+        }
+
+        .node-subtitle {
+            font-size: 0.85em;
+            color: #a0a0a0;
+            text-align: center;
+        }
+
+        .node-status {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-top: 10px;
+            gap: 8px;
+        }
+
+        .status-indicator {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #00ff88;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.6; transform: scale(1.2); }
+        }
+
+        .processor {
+            background: linear-gradient(135deg, rgba(123, 47, 247, 0.2), rgba(123, 47, 247, 0.1));
+            border: 2px solid rgba(123, 47, 247, 0.5);
+            padding: 30px;
+        }
+
+        .processor:hover {
+            border-color: #7b2ff7;
+            box-shadow: 0 10px 30px rgba(123, 47, 247, 0.4);
+        }
+
+        .kafka {
+            background: linear-gradient(135deg, rgba(0, 255, 136, 0.2), rgba(0, 255, 136, 0.1));
+            border: 2px solid rgba(0, 255, 136, 0.5);
+            padding: 30px;
+        }
+
+        .kafka:hover {
+            border-color: #00ff88;
+            box-shadow: 0 10px 30px rgba(0, 255, 136, 0.4);
+        }
+
+        .arrow-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            height: 100%;
+        }
+
+        .arrow {
+            width: 60px;
+            height: 2px;
+            background: linear-gradient(90deg, rgba(0, 212, 255, 0.5), rgba(0, 212, 255, 0.1));
+            position: relative;
+        }
+
+        .arrow::after {
+            content: '';
+            position: absolute;
+            right: -10px;
+            top: -4px;
+            width: 0;
+            height: 0;
+            border-left: 10px solid rgba(0, 212, 255, 0.5);
+            border-top: 5px solid transparent;
+            border-bottom: 5px solid transparent;
+        }
+
+        /* Data particles animation */
+        .particle {
+            position: absolute;
+            width: 6px;
+            height: 6px;
+            background: #00d4ff;
+            border-radius: 50%;
+            box-shadow: 0 0 10px #00d4ff;
+            animation: flow 3s linear infinite;
+        }
+
+        @keyframes flow {
+            0% {
+                left: 0%;
+                opacity: 0;
+            }
+            10% {
+                opacity: 1;
+            }
+            90% {
+                opacity: 1;
+            }
+            100% {
+                left: 100%;
+                opacity: 0;
+            }
+        }
+
+        /* Modal for device details */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            animation: fadeIn 0.3s;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: linear-gradient(135deg, #1a1a2e, #16213e);
+            border: 2px solid #00d4ff;
+            border-radius: 20px;
+            padding: 30px;
+            max-width: 500px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+            animation: slideUp 0.3s;
+            box-shadow: 0 20px 60px rgba(0, 212, 255, 0.3);
+        }
+
+        @keyframes slideUp {
+            from {
+                transform: translateY(50px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .modal-title {
+            font-size: 1.8em;
+            color: #00d4ff;
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            color: #fff;
+            font-size: 2em;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .close-btn:hover {
+            transform: rotate(90deg);
+            color: #00d4ff;
+        }
+
+        .metric {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+            padding: 15px;
+            margin: 15px 0;
+            border-left: 4px solid #00d4ff;
+        }
+
+        .metric-label {
+            font-size: 0.9em;
+            color: #a0a0a0;
+            margin-bottom: 5px;
+        }
+
+        .metric-value {
+            font-size: 1.5em;
+            font-weight: 600;
+            color: #00d4ff;
+        }
+
+        .metric-bar {
+            width: 100%;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            margin-top: 8px;
+            overflow: hidden;
+        }
+
+        .metric-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #00d4ff, #7b2ff7);
+            border-radius: 4px;
+            transition: width 1s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        /* Stats bar at bottom */
+        .stats-bar {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(10px);
+            padding: 15px;
+            display: flex;
+            justify-content: space-around;
+            border-top: 1px solid rgba(0, 212, 255, 0.3);
+            z-index: 100;
+        }
+
+        .stat {
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 1.5em;
+            font-weight: 600;
+            color: #00d4ff;
+        }
+
+        .stat-label {
+            font-size: 0.8em;
+            color: #a0a0a0;
+            text-transform: uppercase;
+        }
+
+        /* Responsive design */
+        @media (max-width: 1024px) {
+            .architecture {
+                grid-template-columns: 1fr;
+                gap: 30px;
+            }
+
+            .arrow-container {
+                height: 40px;
+                transform: rotate(90deg);
+            }
+
+            h1 {
+                font-size: 2em;
+            }
+
+            .stats-bar {
+                flex-wrap: wrap;
+            }
+        }
+
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 1.5em;
+            }
+
+            .subtitle {
+                font-size: 0.9em;
+            }
+
+            .node {
+                padding: 15px;
+            }
+
+            .node-icon {
+                font-size: 2em;
+            }
+
+            .stat-value {
+                font-size: 1.2em;
+            }
+
+            .stats-bar {
+                padding: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Composable Observability Architecture</h1>
+            <p class="subtitle">Real-time Telemetry Flow Visualization</p>
+        </header>
+
+        <div class="architecture">
+            <!-- Sources -->
+            <div class="stage">
+                <div class="stage-title">Sources</div>
+                <div class="node" data-device="server">
+                    <div class="node-icon">🖥️</div>
+                    <div class="node-title">Servers</div>
+                    <div class="node-subtitle">Linux, Windows, Unix</div>
+                    <div class="node-status">
+                        <div class="status-indicator"></div>
+                        <span style="font-size: 0.85em; color: #00ff88;">Healthy</span>
+                    </div>
+                </div>
+
+                <div class="node" data-device="application">
+                    <div class="node-icon">📱</div>
+                    <div class="node-title">Applications</div>
+                    <div class="node-subtitle">Web, Mobile, APIs</div>
+                    <div class="node-status">
+                        <div class="status-indicator"></div>
+                        <span style="font-size: 0.85em; color: #00ff88;">Healthy</span>
+                    </div>
+                </div>
+
+                <div class="node" data-device="network">
+                    <div class="node-icon">🌐</div>
+                    <div class="node-title">Network Devices</div>
+                    <div class="node-subtitle">Routers, Switches, FW</div>
+                    <div class="node-status">
+                        <div class="status-indicator"></div>
+                        <span style="font-size: 0.85em; color: #00ff88;">Healthy</span>
+                    </div>
+                </div>
+
+                <div class="node" data-device="iot">
+                    <div class="node-icon">📡</div>
+                    <div class="node-title">IoT Devices</div>
+                    <div class="node-subtitle">Sensors, Edge Devices</div>
+                    <div class="node-status">
+                        <div class="status-indicator"></div>
+                        <span style="font-size: 0.85em; color: #00ff88;">Healthy</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Arrow 1 -->
+            <div class="arrow-container">
+                <div class="arrow"></div>
+            </div>
+
+            <!-- Processing Layer (Cribl) -->
+            <div class="stage">
+                <div class="stage-title">Processing</div>
+                <div class="node processor" data-device="cribl">
+                    <div class="node-icon">⚡</div>
+                    <div class="node-title">Stream Processor</div>
+                    <div class="node-subtitle">Parse, Enrich, Route</div>
+                    <div class="node-status">
+                        <div class="status-indicator"></div>
+                        <span style="font-size: 0.85em; color: #00ff88;">Processing</span>
+                    </div>
+                    <div style="margin-top: 15px; font-size: 0.85em; color: #a0a0a0; text-align: center;">
+                        <div>Filtering | Transformation</div>
+                        <div>Routing | Aggregation</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Arrow 2 -->
+            <div class="arrow-container">
+                <div class="arrow"></div>
+            </div>
+
+            <!-- Streaming Platform (Kafka) -->
+            <div class="stage">
+                <div class="stage-title">Streaming</div>
+                <div class="node kafka" data-device="kafka">
+                    <div class="node-icon">🔄</div>
+                    <div class="node-title">Message Queue</div>
+                    <div class="node-subtitle">Event Streaming Platform</div>
+                    <div class="node-status">
+                        <div class="status-indicator"></div>
+                        <span style="font-size: 0.85em; color: #00ff88;">Streaming</span>
+                    </div>
+                    <div style="margin-top: 15px; font-size: 0.85em; color: #a0a0a0; text-align: center;">
+                        <div>Buffering | Distribution</div>
+                        <div>Fault Tolerance</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Arrow 3 -->
+            <div class="arrow-container">
+                <div class="arrow"></div>
+            </div>
+
+            <!-- Destinations -->
+            <div class="stage">
+                <div class="stage-title">Destinations</div>
+                <div class="node" data-device="siem">
+                    <div class="node-icon">🛡️</div>
+                    <div class="node-title">SIEM</div>
+                    <div class="node-subtitle">Security Analytics</div>
+                    <div class="node-status">
+                        <div class="status-indicator"></div>
+                        <span style="font-size: 0.85em; color: #00ff88;">Active</span>
+                    </div>
+                </div>
+
+                <div class="node" data-device="monitoring">
+                    <div class="node-icon">📊</div>
+                    <div class="node-title">Monitoring</div>
+                    <div class="node-subtitle">Metrics & Dashboards</div>
+                    <div class="node-status">
+                        <div class="status-indicator"></div>
+                        <span style="font-size: 0.85em; color: #00ff88;">Active</span>
+                    </div>
+                </div>
+
+                <div class="node" data-device="datalake">
+                    <div class="node-icon">🗄️</div>
+                    <div class="node-title">Data Lake</div>
+                    <div class="node-subtitle">Long-term Storage</div>
+                    <div class="node-status">
+                        <div class="status-indicator"></div>
+                        <span style="font-size: 0.85em; color: #00ff88;">Active</span>
+                    </div>
+                </div>
+
+                <div class="node" data-device="analytics">
+                    <div class="node-icon">🔬</div>
+                    <div class="node-title">Analytics</div>
+                    <div class="node-subtitle">ML & AI Insights</div>
+                    <div class="node-status">
+                        <div class="status-indicator"></div>
+                        <span style="font-size: 0.85em; color: #00ff88;">Active</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stats Bar -->
+    <div class="stats-bar">
+        <div class="stat">
+            <div class="stat-value" id="eventsPerSec">0</div>
+            <div class="stat-label">Events/Sec</div>
+        </div>
+        <div class="stat">
+            <div class="stat-value" id="throughput">0 MB/s</div>
+            <div class="stat-label">Throughput</div>
+        </div>
+        <div class="stat">
+            <div class="stat-value" id="totalDevices">8</div>
+            <div class="stat-label">Devices</div>
+        </div>
+        <div class="stat">
+            <div class="stat-value" id="uptime">99.9%</div>
+            <div class="stat-label">Uptime</div>
+        </div>
+    </div>
+
+    <!-- Modal -->
+    <div class="modal" id="deviceModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-title" id="modalTitle">Device Details</div>
+                <button class="close-btn" onclick="closeModal()">&times;</button>
+            </div>
+            <div id="modalBody"></div>
+        </div>
+    </div>
+
+    <script>
+        // Device data
+        const deviceData = {
+            server: {
+                title: '🖥️ Servers',
+                metrics: [
+                    { label: 'CPU Usage', value: '42%', percent: 42 },
+                    { label: 'Memory Usage', value: '68%', percent: 68 },
+                    { label: 'Events/Sec', value: '12,450', percent: 75 },
+                    { label: 'Network I/O', value: '850 MB/s', percent: 55 },
+                    { label: 'Active Connections', value: '1,234', percent: 60 },
+                    { label: 'Health Score', value: '98/100', percent: 98 }
+                ]
+            },
+            application: {
+                title: '📱 Applications',
+                metrics: [
+                    { label: 'Response Time', value: '45ms', percent: 85 },
+                    { label: 'Request Rate', value: '8,500/sec', percent: 70 },
+                    { label: 'Error Rate', value: '0.02%', percent: 2 },
+                    { label: 'Active Users', value: '45,678', percent: 80 },
+                    { label: 'API Calls', value: '156K/min', percent: 75 },
+                    { label: 'Health Score', value: '99/100', percent: 99 }
+                ]
+            },
+            network: {
+                title: '🌐 Network Devices',
+                metrics: [
+                    { label: 'Bandwidth Usage', value: '65%', percent: 65 },
+                    { label: 'Packet Loss', value: '0.01%', percent: 1 },
+                    { label: 'Latency', value: '12ms', percent: 88 },
+                    { label: 'Active Flows', value: '25,680', percent: 70 },
+                    { label: 'Throughput', value: '9.5 Gbps', percent: 75 },
+                    { label: 'Health Score', value: '97/100', percent: 97 }
+                ]
+            },
+            iot: {
+                title: '📡 IoT Devices',
+                metrics: [
+                    { label: 'Connected Devices', value: '1,456', percent: 95 },
+                    { label: 'Signal Strength', value: '-45 dBm', percent: 82 },
+                    { label: 'Battery Level', value: '87%', percent: 87 },
+                    { label: 'Data Rate', value: '2,340/sec', percent: 60 },
+                    { label: 'Offline Devices', value: '3', percent: 5 },
+                    { label: 'Health Score', value: '95/100', percent: 95 }
+                ]
+            },
+            cribl: {
+                title: '⚡ Stream Processor',
+                metrics: [
+                    { label: 'Processing Rate', value: '45,890/sec', percent: 78 },
+                    { label: 'CPU Usage', value: '56%', percent: 56 },
+                    { label: 'Memory Usage', value: '72%', percent: 72 },
+                    { label: 'Filtered Events', value: '15%', percent: 15 },
+                    { label: 'Enrichment Rate', value: '100%', percent: 100 },
+                    { label: 'Queue Depth', value: '234', percent: 20 },
+                    { label: 'Health Score', value: '99/100', percent: 99 }
+                ]
+            },
+            kafka: {
+                title: '🔄 Message Queue',
+                metrics: [
+                    { label: 'Messages/Sec', value: '52,340', percent: 80 },
+                    { label: 'Lag', value: '45ms', percent: 85 },
+                    { label: 'Partition Count', value: '48', percent: 65 },
+                    { label: 'Replica Health', value: '100%', percent: 100 },
+                    { label: 'Disk Usage', value: '45%', percent: 45 },
+                    { label: 'Consumer Groups', value: '12', percent: 75 },
+                    { label: 'Health Score', value: '98/100', percent: 98 }
+                ]
+            },
+            siem: {
+                title: '🛡️ SIEM',
+                metrics: [
+                    { label: 'Events Received', value: '15,670/sec', percent: 70 },
+                    { label: 'Alerts Generated', value: '23', percent: 30 },
+                    { label: 'Critical Alerts', value: '2', percent: 10 },
+                    { label: 'Correlation Rules', value: '1,245', percent: 80 },
+                    { label: 'Storage Usage', value: '67%', percent: 67 },
+                    { label: 'Health Score', value: '99/100', percent: 99 }
+                ]
+            },
+            monitoring: {
+                title: '📊 Monitoring',
+                metrics: [
+                    { label: 'Metrics/Sec', value: '18,450', percent: 75 },
+                    { label: 'Active Dashboards', value: '45', percent: 60 },
+                    { label: 'Alert Rules', value: '234', percent: 70 },
+                    { label: 'Query Performance', value: '125ms', percent: 90 },
+                    { label: 'Data Retention', value: '90 days', percent: 80 },
+                    { label: 'Health Score', value: '98/100', percent: 98 }
+                ]
+            },
+            datalake: {
+                title: '🗄️ Data Lake',
+                metrics: [
+                    { label: 'Ingestion Rate', value: '12,340/sec', percent: 65 },
+                    { label: 'Storage Used', value: '45.6 TB', percent: 55 },
+                    { label: 'Storage Available', value: '34.4 TB', percent: 45 },
+                    { label: 'Compression Ratio', value: '4.2:1', percent: 85 },
+                    { label: 'Query Performance', value: '2.3s avg', percent: 80 },
+                    { label: 'Health Score', value: '97/100', percent: 97 }
+                ]
+            },
+            analytics: {
+                title: '🔬 Analytics',
+                metrics: [
+                    { label: 'ML Models Active', value: '12', percent: 75 },
+                    { label: 'Predictions/Sec', value: '8,450', percent: 70 },
+                    { label: 'Model Accuracy', value: '94.5%', percent: 94 },
+                    { label: 'Anomalies Detected', value: '7', percent: 15 },
+                    { label: 'Training Jobs', value: '3', percent: 50 },
+                    { label: 'Health Score', value: '96/100', percent: 96 }
+                ]
+            }
+        };
+
+        // Add click handlers to nodes
+        document.querySelectorAll('.node').forEach(node => {
+            node.addEventListener('click', function() {
+                const deviceType = this.getAttribute('data-device');
+                showDeviceDetails(deviceType);
+            });
+        });
+
+        function showDeviceDetails(deviceType) {
+            const data = deviceData[deviceType];
+            const modal = document.getElementById('deviceModal');
+            const modalTitle = document.getElementById('modalTitle');
+            const modalBody = document.getElementById('modalBody');
+
+            modalTitle.textContent = data.title;
+
+            let metricsHTML = '';
+            data.metrics.forEach(metric => {
+                metricsHTML += `
+                    <div class="metric">
+                        <div class="metric-label">${metric.label}</div>
+                        <div class="metric-value">${metric.value}</div>
+                        <div class="metric-bar">
+                            <div class="metric-bar-fill" style="width: ${metric.percent}%"></div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            modalBody.innerHTML = metricsHTML;
+            modal.classList.add('active');
+        }
+
+        function closeModal() {
+            document.getElementById('deviceModal').classList.remove('active');
+        }
+
+        // Close modal when clicking outside
+        document.getElementById('deviceModal').addEventListener('click', function(e) {
+            if (e.target === this) {
+                closeModal();
+            }
+        });
+
+        // Animate stats
+        function animateStats() {
+            const eventsPerSec = document.getElementById('eventsPerSec');
+            const throughput = document.getElementById('throughput');
+
+            setInterval(() => {
+                const events = Math.floor(Math.random() * 10000) + 40000;
+                const mbps = (Math.random() * 100 + 850).toFixed(1);
+
+                eventsPerSec.textContent = events.toLocaleString();
+                throughput.textContent = mbps + ' MB/s';
+            }, 2000);
+        }
+
+        // Create flowing particles
+        function createParticles() {
+            const arrowContainers = document.querySelectorAll('.arrow-container');
+
+            arrowContainers.forEach(container => {
+                setInterval(() => {
+                    const particle = document.createElement('div');
+                    particle.className = 'particle';
+                    particle.style.top = '50%';
+                    particle.style.animationDelay = `${Math.random() * 0.5}s`;
+                    particle.style.animationDuration = `${2 + Math.random()}s`;
+
+                    container.appendChild(particle);
+
+                    setTimeout(() => {
+                        particle.remove();
+                    }, 3000);
+                }, 400);
+            });
+        }
+
+        // Initialize
+        animateStats();
+        createParticles();
+
+        // Add touch support for mobile
+        if ('ontouchstart' in window) {
+            document.querySelectorAll('.node').forEach(node => {
+                node.addEventListener('touchstart', function(e) {
+                    e.preventDefault();
+                    const deviceType = this.getAttribute('data-device');
+                    showDeviceDetails(deviceType);
+                });
+            });
+        }
+    </script>
+</body>
+</html>
